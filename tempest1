@@ -1,0 +1,80 @@
+import React, { useEffect, useState } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { WiDaySunny, WiHumidity, WiBarometer, WiStrongWind, WiRain, WiLightning, WiDirectionUp } from "react-icons/wi";
+
+export default function TempestDashboard() {
+  const STATION_ID = 189949;
+  const API_TOKEN = 742c4b2a-0d87-409b-bf35-5d60fd114a9a; 
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+
+  const fetchData = async () => {
+    try {
+      const res = await fetch(
+        `https://swd.weatherflow.com/swd/rest/observations/station/${STATION_ID}?token=${API_TOKEN}`
+      );
+      const json = await res.json();
+      if (json && json.obs && json.obs[0]) {
+        setData(json.obs[0]);
+      } else {
+        setError("No data available");
+      }
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+    const interval = setInterval(fetchData, 60000); // refresh every 60s
+    return () => clearInterval(interval);
+  }, []);
+
+  if (error) return <div className="text-red-500 text-center mt-10">Error: {error}</div>;
+  if (!data) return <div className="text-center text-lg mt-10">Loading weather data...</div>;
+
+  const temperature = data.air_temperature?.toFixed(1);
+  const humidity = data.relative_humidity;
+  const pressure = data.station_pressure?.toFixed(1);
+  const wind = data.wind_avg?.toFixed(1);
+  const windDir = data.wind_direction;
+  const rain = data.precip?.toFixed(1);
+  const lightning = data.lightning_strike_count_1hr;
+
+  const compassDirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+  const compass = compassDirs[Math.round(windDir / 22.5) % 16];
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-blue-50 to-gray-900 text-gray-900 dark:text-white transition-colors p-4">
+      <h1 className="text-3xl font-bold mb-8">White Arch Weather</h1>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-6 w-full max-w-3xl">
+        <WeatherCard icon={<WiDaySunny size={60} />} label="Temperature" value={`${temperature}°C`} />
+        <WeatherCard icon={<WiHumidity size={60} />} label="Humidity" value={`${humidity}%`} />
+        <WeatherCard icon={<WiBarometer size={60} />} label="Pressure" value={`${pressure} hPa`} />
+        <WeatherCard
+          icon={<div className="flex flex-col items-center">
+                  <WiStrongWind size={50} />
+                  <WiDirectionUp size={40} style={{ transform: `rotate(${windDir}deg)` }} />
+                </div>}
+          label="Wind"
+          value={`${wind} m/s (${compass})`}
+        />
+        <WeatherCard icon={<WiRain size={60} />} label="Rain" value={`${rain} mm`} />
+        <WeatherCard icon={<WiLightning size={60} />} label="Lightning" value={`${lightning} strikes/hr`} />
+      </div>
+      <p className="mt-6 text-sm opacity-70">Last updated: {new Date(data.timestamp * 1000).toLocaleTimeString()}</p>
+    </div>
+  );
+}
+
+function WeatherCard({ icon, label, value }) {
+  return (
+    <Card className="rounded-2xl shadow-lg bg-white/10 backdrop-blur-md dark:bg-gray-800/50">
+      <CardContent className="flex flex-col items-center justify-center p-6">
+        <div className="mb-2">{icon}</div>
+        <div className="text-lg font-semibold">{label}</div>
+        <div className="text-2xl mt-1">{value}</div>
+      </CardContent>
+    </Card>
+  );
+}
